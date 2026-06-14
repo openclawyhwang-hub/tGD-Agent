@@ -175,32 +175,105 @@ def _get_session_service():
     raise HTTPException(status_code=503, detail="Session service not available")
 
 
+def _serialize_events(events):
+    """
+    Convert ADK Event objects to plain dicts suitable for JSON.
+    ADK Event has: invocation_id, author, content, actions, id, timestamp, etc.
+    We only need fields the frontend uses to rebuild message list.
+    """
+    out = []
+    for ev in events:
+        if ev is None:
+            continue
+        item: dict = {
+            "id": getattr(ev, "id", None),
+            "author": getattr(ev, "author", None),
+            "invocation_id": getattr(ev, "invocation_id", None),
+            "timestamp": getattr(ev, "timestamp", None),
+            "branch": getattr(ev, "branch", None),
+        }
+        # Try to expose a JSON-friendly version of content (which is a google.genai.types.Content)
+        content = getattr(ev, "content", None)
+        if content is not None:
+            try:
+                # Content has .parts; each part has .text or .function_call
+                parts = getattr(content, "parts", []) or []
+                role = getattr(content, "role", None)
+                part_dicts = []
+                for p in parts:
+                    pj: dict = {}
+                    if getattr(p, "text", None) is not None:
+                        pj["text"] = p.text
+                    if getattr(p, "function_call", None) is not None:
+                        fc = p.function_call
+                        pj["function_call"] = {
+                            "name": getattr(fc, "name", None),
+                            "args": dict(getattr(fc, "args", {}) or {}),
+                        }
+                    if getattr(p, "function_response", None) is not None:
+                        fr = p.function_response
+                        pj["function_response"] = {
+                            "name": getattr(fr, "name", None),
+                            "response": getattr(fr, "response", None),
+                        }
+                    part_dicts.append(pj)
+                item["content"] = {"role": role, "parts": part_dicts}
+            except Exception:
+                item["content"] = None
+        out.append(item)
+    return out
+
+
 @app.get("/sessions")
 async def list_sessions(user_id: Optional[str] = None, app_name: Optional[str] = None):
     """
     List all active sessions for a user.
     Defaults: user_id=default_user, app_name=tgd_agent.
+
+    For each session we fetch full session (via get_session) to get accurate
+    events_count, since list_sessions() returns cached snapshots that may
+    under-report events.
     """
+    import asyncio
+
     ss = _get_session_service()
     uid = user_id or DEFAULT_USER
     app = app_name or DEFAULT_APP
     try:
-        # ADK 2.2 / ag-ui-adk 0.6.5 RequestStateSessionService: list_sessions(*, app_name, user_id)
         result = await ss.list_sessions(app_name=app, user_id=uid)
-        sessions = getattr(result, "sessions", []) or []
+        summaries = getattr(result, "sessions", []) or []
+
+        # Hydrate real events_count in parallel
+        async def hydrate(s):
+            try:
+                full = await ss.get_session(app_name=app, user_id=uid, session_id=s.id)
+                if full is None:
+                    return {
+                        "id": s.id,
+                        "last_update_time": s.last_update_time,
+                        "events_count": 0,
+                        "state_keys": list((getattr(s, "state", {}) or {}).keys()),
+                    }
+                return {
+                    "id": full.id,
+                    "last_update_time": full.last_update_time,
+                    "events_count": len(getattr(full, "events", []) or []),
+                    "state_keys": list((getattr(full, "state", {}) or {}).keys()),
+                }
+            except Exception:
+                return {
+                    "id": s.id,
+                    "last_update_time": getattr(s, "last_update_time", None),
+                    "events_count": len(getattr(s, "events", []) or []),
+                    "state_keys": list((getattr(s, "state", {}) or {}).keys()),
+                }
+
+        sessions = await asyncio.gather(*[hydrate(s) for s in summaries])
         return {
             "user_id": uid,
             "app_name": app,
             "count": len(sessions),
-            "sessions": [
-                {
-                    "id": s.id,
-                    "last_update_time": s.last_update_time,
-                    "events_count": len(getattr(s, "events", []) or []),
-                    "state_keys": list((getattr(s, "state", {}) or {}).keys()),
-                }
-                for s in sessions
-            ],
+            "sessions": list(sessions),
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"list_sessions failed: {e}")
@@ -227,6 +300,8 @@ async def get_session(
             "state": getattr(sess, "state", {}) or {},
             "events_count": len(getattr(sess, "events", []) or []),
             "last_update_time": getattr(sess, "last_update_time", None),
+            # Raw ADK events for client-side history reconstruction
+            "events": _serialize_events(getattr(sess, "events", []) or []),
         }
     except HTTPException:
         raise
