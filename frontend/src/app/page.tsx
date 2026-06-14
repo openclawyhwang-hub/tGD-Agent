@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
+import { useA2ui } from "../hooks/useA2ui";
+import { A2uiRenderer } from "../components/A2uiRenderer";
 
 type Role = "user" | "assistant" | "thinking" | "error";
 interface Message { id: number; role: Role; content: string; }
@@ -100,6 +102,9 @@ export default function Home() {
   const chatRef = useRef<HTMLDivElement>(null);
   const activeThreadRef = useRef(activeThread);
   activeThreadRef.current = activeThread;
+
+  // A2UI integration
+  const { surfaces, processMessages, getSurface } = useA2ui();
 
   // Health check
   useEffect(() => {
@@ -260,7 +265,13 @@ export default function Home() {
           if (!payload) continue;
           try {
             const ev = JSON.parse(payload);
-            if (ev.type === "TEXT_MESSAGE_CONTENT") {
+            if (ev.type === "CUSTOM" && ev.name === "a2ui") {
+              // A2UI surface message from backend
+              try {
+                const a2uiMsgs = JSON.parse(ev.value);
+                processMessages(Array.isArray(a2uiMsgs) ? a2uiMsgs : [a2uiMsgs]);
+              } catch { /* ignore A2UI parse errors */ }
+            } else if (ev.type === "TEXT_MESSAGE_CONTENT") {
               setMessages((m) => {
                 if (isThinking) {
                   if (ev.delta?.includes("<think>")) {
@@ -389,6 +400,15 @@ export default function Home() {
           {messages.map((m) => (
             <div key={m.id} className={`message ${m.role}`}>{m.content}</div>
           ))}
+          {surfaces.size > 0 && (
+            <div className="a2ui-surfaces">
+              {Array.from(surfaces.values()).map((surf: any) => (
+                <div key={surf.id} className="a2ui-surface-wrapper">
+                  <A2uiRenderer surface={surf} />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
         <div className="composer">
           <input

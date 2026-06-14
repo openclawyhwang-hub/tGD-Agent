@@ -42,6 +42,8 @@ from fastapi import FastAPI
 from ag_ui_adk import ADKAgent, add_adk_fastapi_endpoint
 import uvicorn
 
+import backend.a2ui_compat  # noqa: F401 — must run BEFORE agent imports (patches a2a.types)
+
 from agents.tgd_agent.agent import root_agent
 
 # ── ADK 2.0 multi-session extractors ────────────────────────────
@@ -216,6 +218,18 @@ def _serialize_events(events):
                             "name": getattr(fr, "name", None),
                             "response": getattr(fr, "response", None),
                         }
+                        # A2UI extraction: when LLM calls SendA2uiToClientTool,
+                        # the function_response contains a validated a2ui_json payload
+                        # (a list of A2UI v0.9 server-to-client messages).
+                        # We lift it to a top-level "a2ui" key so the frontend
+                        # ChatClient can dispatch to <A2UIRenderer />.
+                        resp = getattr(fr, "response", None) or {}
+                        if (
+                            getattr(fr, "name", None) == "send_a2ui_to_client_tool"
+                            and isinstance(resp, dict)
+                            and "a2ui_json" in resp
+                        ):
+                            pj["a2ui"] = resp["a2ui_json"]
                     part_dicts.append(pj)
                 item["content"] = {"role": role, "parts": part_dicts}
             except Exception:

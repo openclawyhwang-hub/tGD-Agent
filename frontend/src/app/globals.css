@@ -569,3 +569,20 @@ body {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }
 }
+
+/* ── A2UI Surface Styles ──────────────────────────────────────── */
+.a2ui-surfaces {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.a2ui-surface-wrapper {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  background: var(--bg-elev);
+}
+.a2ui-container {
+  width: 100%;
+}

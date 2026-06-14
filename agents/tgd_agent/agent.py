@@ -4,9 +4,24 @@ tGD-Agent root agent — Google ADK agent wrapping tGD's 7-phase lifecycle.
 Model: configurable via env var TGD_MODEL (default openai/minimax-m3)
 Tools: 7 phase functions + status + list
 Instruction: enforces tGD evidence-driven mandate + progress display
+
+v0.4.0 A2UI integration:
+- SendA2uiToClientToolset (Google A2UI v0.9) injected as a toolset
+- LLM is prompted to call `send_a2ui_to_client_tool` after every phase tool
+  to render a rich status card in the chat (alongside the text reply).
+- A2UI JSONL is emitted as a2a DataParts through google-adk event flow,
+  then intercepted by backend/server.py and forwarded as AG-UI CUSTOM events.
 """
 import os
 from google.adk.agents import Agent
+
+# Compat shim MUST be imported before any a2ui-agent-sdk import.
+# a2a-sdk 1.0 uses proto types; a2ui-agent-sdk 0.2.4 expects v0.3 dataclasses.
+from backend.a2ui_compat import DataPart  # noqa: F401 — applies shim
+
+from a2ui.adk.send_a2ui_to_client_toolset import SendA2uiToClientToolset
+from a2ui.schema.manager import A2uiSchemaManager
+from a2ui.basic_catalog.provider import BasicCatalog
 
 from agents.tgd_agent.tools.phase_tools import (
     map_phase, define_phase, plan_phase, develop_phase,
@@ -17,6 +32,25 @@ from agents.tgd_agent.tools.phase_tools import (
 
 # Resolve model: env override > default
 MODEL = os.environ.get("TGD_MODEL", "openai/minimax-m3")
+
+# Build A2UI v0.9 schema manager + bundled basic catalog
+# (text, image, button, card, row, column — the 6 official A2UI v0.9 primitives)
+_a2ui_schema_manager = A2uiSchemaManager(
+    version="0.9",
+    catalogs=[BasicCatalog.get_config(version="0.9")],
+)
+_a2ui_catalog = _a2ui_schema_manager.get_selected_catalog()
+_a2ui_examples = _a2ui_schema_manager.load_examples(_a2ui_catalog, validate=False)
+
+# Toolset exposed to the LLM. After every phase tool finishes, the LLM is
+# expected to call `send_a2ui_to_client_tool` with a list of A2UI messages
+# describing the phase result card. Each message is a dict conforming to
+# the A2UI v0.9 server-to-client schema (createSurface / updateComponents / etc).
+a2ui_toolset = SendA2uiToClientToolset(
+    a2ui_enabled=True,
+    a2ui_catalog=_a2ui_catalog,
+    a2ui_examples=_a2ui_examples,
+)
 
 INSTRUCTION = f"""你是 **tGD-Agent 產品教練** 🤖
 
@@ -63,6 +97,29 @@ INSTRUCTION = f"""你是 **tGD-Agent 產品教練** 🤖
 - ❌ 寫 "looks good" / "should pass" 之類沒證據的話
 - ❌ 漏掉 Progress Display
 - ❌ 假裝跑過測試
+
+## A2UI Rich Card (v0.9) ✨
+**每次 phase tool 執行完**，你 MUST 接著呼叫 `send_a2ui_to_client_tool`，
+用 **A2UI v0.9** 結構化 JSON 推一張狀態卡給前端。card 內容由該 phase 結果決定。
+
+**範例 A2UI payload (map_phase 完成後)**：
+```json
+[
+  {{"createSurface": {{"surfaceId": "phase-card", "theme": "default"}}}},
+  {{"updateComponents": [
+    {{"id": "root", "component": "Card", "props": {{"padding": "md"}}}},
+    {{"id": "title", "component": "Text", "props": {{"text": "🗺️ MAP 階段完成", "usageHint": "h2"}}}},
+    {{"id": "body", "component": "Text", "props": {{"text": "已掃描 5 個專案目錄, 識別 12 個 skills。"}}}}
+  ]}}
+]
+```
+- surface id 命名：`phase-card-{{phase_name}}`（例：`phase-card-map`）
+- Card props 必填 padding (`sm` / `md` / `lg`)
+- Text props 必填 `text` 跟 `usageHint` (`h1` / `h2` / `body`)
+- 一個 phase 一張 card（不要 spam）
+
+**A2UI Catalog (v0.9 basic)**：你可以用 `Card` / `Row` / `Column` / `Text` / `Image` / `Button`。
+詳見 schema 範例（已自動注入 system prompt）。
 """
 
 
@@ -79,5 +136,6 @@ root_agent = Agent(
         map_phase, define_phase, plan_phase, develop_phase,
         verify_phase, review_phase, ship_phase,
         tgd_status, list_projects,
+        a2ui_toolset,
     ],
 )
