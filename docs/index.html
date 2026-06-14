@@ -1,0 +1,1841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark light">
+    <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0c0f1a" media="(prefers-color-scheme: dark)">
+    <title>tGD — The Agentic PDLC Harness</title>
+    <meta name="description" content="Your AI agent wrote 500 lines of code. Did it run the tests? Probably not. tGD is a 7-stage pipeline that forces agents to follow the same workflow you would — no shortcuts, just evidence.">
+    <link rel="icon" type="image/svg+xml" href="favicon-gd.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+
+        :root {
+            --bg: #0c0f1a;
+            --bg-card: #121620;
+            --bg-code: #1a1e2e;
+            --text: #e5e5e5;
+            --text-muted: #737373;
+            --accent: #3b82f6;
+            --accent-dim: #1d4ed8;
+            --green: #22c55e;
+            --red: #ef4444;
+            --amber: #f59e0b;
+            --purple: #8b5cf6;
+            --cyan: #06b6d4;
+            --border: #262626;
+            --shadow-color: rgba(0, 0, 0, 0.3);
+            --tree-desc: #525252;
+            --nav-bg: rgba(12, 15, 26, 0.85);
+        }
+
+        body.light {
+            --bg: #fafafa;
+            --bg-card: #f3f4f6;
+            --bg-code: #f1f3f5;
+            --text: #1a1a1a;
+            --text-muted: #6b7280;
+            --accent: #2563eb;
+            --accent-dim: #1d4ed8;
+            --green: #16a34a;
+            --red: #dc2626;
+            --amber: #d97706;
+            --purple: #7c3aed;
+            --cyan: #0891b2;
+            --border: #e5e7eb;
+            --shadow-color: rgba(0, 0, 0, 0.08);
+            --tree-desc: #9ca3af;
+            --nav-bg: rgba(255, 255, 255, 0.85);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'DM Sans', -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            overflow-x: hidden;
+            transition: background 0.3s ease, color 0.3s ease;
+        }
+
+        /* D: Dot grid — site-wide subtle texture */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                radial-gradient(circle at 1px 1px, var(--border) 1px, transparent 0);
+            background-size: 40px 40px;
+            opacity: 0.15;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* C: Noise texture — grain depth */
+        body::after {
+            content: '';
+            position: fixed;
+            inset: 0;
+            opacity: 0.035;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+            z-index: 0;
+            pointer-events: none;
+        }
+        body.light::after { opacity: 0.025; }
+
+        /* C: Static mesh gradient — soft colored glow spots */
+        .bg-glow {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(ellipse 600px 500px at 15% 10%, rgba(59, 130, 246, 0.06) 0%, transparent 100%),
+                radial-gradient(ellipse 500px 600px at 85% 80%, rgba(139, 92, 246, 0.04) 0%, transparent 100%),
+                radial-gradient(ellipse 400px 400px at 50% 50%, rgba(6, 182, 212, 0.03) 0%, transparent 100%);
+        }
+        body.light .bg-glow {
+            background:
+                radial-gradient(ellipse 600px 500px at 15% 10%, rgba(59, 130, 246, 0.12) 0%, transparent 100%),
+                radial-gradient(ellipse 500px 600px at 85% 80%, rgba(139, 92, 246, 0.08) 0%, transparent 100%),
+                radial-gradient(ellipse 400px 400px at 50% 50%, rgba(6, 182, 212, 0.06) 0%, transparent 100%);
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 24px;
+            padding-left: max(24px, env(safe-area-inset-left));
+            padding-right: max(24px, env(safe-area-inset-right));
+        }
+
+        main {
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Hero */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 80px 24px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        
+
+         
+
+         
+
+         
+         
+
+         
+
+         
+        /* Subtle Grid Overlay */
+
+
+        .hero-content {
+            position: relative;
+            z-index: 1;
+        }
+
+        .hero-badge {
+            display: inline-block;
+            padding: 8px 20px;
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--accent);
+            margin-bottom: 24px;
+            position: relative;
+        }
+        
+        .hero-tagline {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: clamp(12px, 1.5vw, 15px);
+            color: var(--accent);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        h1 {
+            font-size: clamp(48px, 8vw, 96px);
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            line-height: 1.1;
+            margin-bottom: 24px;
+        }
+
+        h1 span {
+            color: var(--accent);
+        }
+        
+        
+
+        .hero-subtitle {
+            font-size: clamp(18px, 2.5vw, 24px);
+            color: var(--text-muted);
+            max-width: 600px;
+            margin: 0 auto 40px;
+        }
+
+        .hero-cta {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 14px 28px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+            cursor: pointer;
+            border: none;
+            touch-action: manipulation;
+            font-size: 14px;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--accent-dim);
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--text-muted);
+        }
+
+        /* Sections */
+        section {
+            padding: 100px 0;
+        }
+
+        h2 {
+            font-size: clamp(32px, 5vw, 48px);
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            margin-bottom: 16px;
+        }
+
+        h3 {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .section-subtitle {
+            color: var(--text-muted);
+            font-size: 18px;
+            max-width: 600px;
+            margin-bottom: 48px;
+            text-align: left;
+        }
+
+        /* Before/After */
+        .comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        @media (max-width: 768px) {
+            .comparison { grid-template-columns: 1fr; }
+        }
+
+        .comparison-card {
+            padding: 32px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+
+        .comparison-card.before {
+            background: rgba(239, 68, 68, 0.05);
+            border-color: rgba(239, 68, 68, 0.2);
+        }
+
+        .comparison-card.after {
+            background: rgba(34, 197, 94, 0.05);
+            border-color: rgba(34, 197, 94, 0.2);
+        }
+
+        .comparison-card h3 {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .comparison-card ul {
+            list-style: none;
+            margin-top: 16px;
+        }
+
+        .comparison-card li {
+            padding: 8px 0;
+            color: var(--text-muted);
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+        }
+
+        .comparison-card.before li::before {
+            content: '✗';
+            color: var(--red);
+            font-weight: bold;
+        }
+
+        .comparison-card.after li::before {
+            content: '✓';
+            color: var(--green);
+            font-weight: bold;
+        }
+
+        /* Pipeline — Connected Timeline */
+        .pipeline-track {
+            position: relative;
+            padding: 40px 0 20px;
+        }
+        .pipeline-track::before {
+            content: '';
+            position: absolute;
+            top: 70px;
+            left: 80px;
+            right: 80px;
+            height: 2px;
+            background: linear-gradient(90deg,
+                rgba(59,130,246,0.0) 0%,
+                rgba(59,130,246,0.2) 8%,
+                rgba(59,130,246,0.2) 92%,
+                rgba(59,130,246,0.0) 100%
+            );
+            z-index: 0;
+        }
+        .pipeline {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            position: relative;
+            z-index: 1;
+            gap: 4px;
+        }
+        @media (max-width: 768px) {
+            .pipeline-track { padding: 20px 0; }
+            .pipeline-track::before { display: none; }
+            .pipeline {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 12px;
+                padding: 0 16px;
+            }
+        }
+        @media (max-width: 1024px) {
+            .pipeline {
+                grid-template-columns: repeat(4, 1fr);
+                gap: 16px;
+            }
+            .pipeline-track::before { display: none; }
+            .pipeline-step { max-width: none; }
+        }
+
+        .pipeline-step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+            max-width: 130px;
+        }
+
+        .pipeline-step-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: rgba(59, 130, 246, 0.4);
+            letter-spacing: 0.5px;
+        }
+
+        .pipeline-dot {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg);
+            border: 2px solid rgba(59, 130, 246, 0.25);
+            color: var(--accent);
+            position: relative;
+            z-index: 2;
+            transition: border-color 0.3s, background 0.3s, box-shadow 0.3s, transform 0.3s;
+        }
+        .pipeline-step:hover .pipeline-dot {
+            border-color: var(--accent);
+            background: rgba(59, 130, 246, 0.08);
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.15);
+            transform: scale(1.1);
+        }
+        .pipeline-dot svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .pipeline-step-info {
+            text-align: center;
+            max-width: 120px;
+        }
+
+        .pipeline-label {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text);
+            letter-spacing: 0.5px;
+        }
+
+        .pipeline-cmd {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .pipeline-output {
+            text-align: center;
+            margin-top: 4px;
+        }
+        .pipeline-output code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: var(--green);
+            background: rgba(34, 197, 94, 0.08);
+            padding: 1px 6px;
+            border-radius: 4px;
+        }
+        .pipeline-desc { display: none; }
+
+        /* Commands Table */
+        .commands-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 32px;
+        }
+
+        .commands-table th {
+            text-align: left;
+            padding: 16px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-muted);
+            font-weight: 500;
+            font-size: 14px;
+        }
+
+        .commands-table td {
+            padding: 16px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: top;
+        }
+
+        .commands-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .cmd-name {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+            color: var(--accent);
+            background: rgba(59, 130, 246, 0.1);
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+
+        .skill-tag {
+            display: inline-block;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: var(--text-muted);
+            background: var(--bg-code);
+            padding: 2px 8px;
+            border-radius: 4px;
+            margin: 2px;
+        }
+
+        /* Testing */
+        .test-roles {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 24px;
+            margin-top: 32px;
+        }
+
+        @media (max-width: 768px) {
+            .test-roles { grid-template-columns: 1fr; }
+        }
+
+        .test-role {
+            padding: 32px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+        }
+
+        .test-role-icon {
+            font-size: 32px;
+            margin-bottom: 16px;
+        }
+
+        .test-role h3 {
+            font-size: 20px;
+            margin-bottom: 8px;
+        }
+
+        .test-role p {
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
+        /* FAQ */
+        .faq-item {
+            border-bottom: 1px solid var(--border);
+            padding: 24px 0;
+        }
+
+        .faq-question {
+            font-weight: 600;
+            font-size: 18px;
+            cursor: pointer;
+            touch-action: manipulation;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .faq-question::after {
+            content: '+';
+            font-size: 24px;
+            color: var(--text-muted);
+            transition: transform 0.2s;
+        }
+
+        .faq-item.active .faq-question::after {
+            transform: rotate(45deg);
+        }
+
+        .faq-answer {
+            display: none;
+            margin-top: 16px;
+            color: var(--text-muted);
+            line-height: 1.8;
+        }
+
+        .faq-item.active .faq-answer {
+            display: block;
+        }
+
+        /* Code block */
+        .code-block {
+            background: var(--bg-code);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 24px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+            overflow-x: auto;
+            margin: 16px 0;
+        }
+
+        .code-block .comment {
+            color: var(--text-muted);
+        }
+
+        .code-block .cmd {
+            color: var(--green);
+        }
+
+        .code-block .output {
+            color: var(--accent);
+        }
+
+        /* Footer */
+        footer {
+            padding: 48px 0;
+            padding-bottom: env(safe-area-inset-bottom);
+            border-top: 1px solid var(--border);
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
+        footer a {
+            color: var(--text);
+            text-decoration: none;
+        }
+
+        footer a:hover {
+            color: var(--accent);
+        }
+
+        .footer-links {
+            display: flex;
+            gap: 24px;
+            justify-content: center;
+            margin-bottom: 24px;
+        }
+
+        /* Stats */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 24px;
+            margin: 48px 0;
+        }
+
+        @media (max-width: 768px) {
+            .stats { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        .stat {
+            text-align: center;
+            padding: 24px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+        }
+
+        .stat-number {
+            font-size: 36px;
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        .stat-label {
+            color: var(--text-muted);
+            font-size: 14px;
+            margin-top: 4px;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 4px;
+        }
+
+        /* Animations */
+        .fade-in {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+        }
+
+        .fade-in.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        
+
+        
+        .btn-primary:hover {
+            box-shadow: 0 4px 16px var(--shadow-color);
+            transform: translateY(-2px);
+        }
+
+        /* Pipeline sequential dot reveal */
+        @keyframes dot-reveal {
+            0% { transform: scale(0); opacity: 0; }
+            60% { transform: scale(1.2); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pipeline-track.animate .pipeline-dot {
+            opacity: 0;
+            transform: scale(0);
+            animation: dot-reveal 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+        .pipeline-track.animate .pipeline-step:nth-child(1) .pipeline-dot { animation-delay: 0.0s; }
+        .pipeline-track.animate .pipeline-step:nth-child(2) .pipeline-dot { animation-delay: 0.1s; }
+        .pipeline-track.animate .pipeline-step:nth-child(3) .pipeline-dot { animation-delay: 0.2s; }
+        .pipeline-track.animate .pipeline-step:nth-child(4) .pipeline-dot { animation-delay: 0.3s; }
+        .pipeline-track.animate .pipeline-step:nth-child(5) .pipeline-dot { animation-delay: 0.4s; }
+        .pipeline-track.animate .pipeline-step:nth-child(6) .pipeline-dot { animation-delay: 0.5s; }
+        .pipeline-track.animate .pipeline-step:nth-child(7) .pipeline-dot { animation-delay: 0.6s; }
+
+        /* Pipeline info stagger */
+        .pipeline-track.animate .pipeline-step-info {
+            opacity: 0;
+            animation: fade-up 0.4s ease-out forwards;
+        }
+        .pipeline-track.animate .pipeline-step:nth-child(1) .pipeline-step-info { animation-delay: 0.15s; }
+        .pipeline-track.animate .pipeline-step:nth-child(2) .pipeline-step-info { animation-delay: 0.25s; }
+        .pipeline-track.animate .pipeline-step:nth-child(3) .pipeline-step-info { animation-delay: 0.35s; }
+        .pipeline-track.animate .pipeline-step:nth-child(4) .pipeline-step-info { animation-delay: 0.45s; }
+        .pipeline-track.animate .pipeline-step:nth-child(5) .pipeline-step-info { animation-delay: 0.55s; }
+        .pipeline-track.animate .pipeline-step:nth-child(6) .pipeline-step-info { animation-delay: 0.65s; }
+        .pipeline-track.animate .pipeline-step:nth-child(7) .pipeline-step-info { animation-delay: 0.75s; }
+
+        @keyframes fade-up {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Pipeline line draw */
+        @keyframes line-draw {
+            from { transform: scaleX(0); }
+            to { transform: scaleX(1); }
+        }
+        .pipeline-track.animate::before {
+            transform: scaleX(0);
+            transform-origin: left;
+            animation: line-draw 0.8s ease-out 0.1s forwards;
+        }
+
+        /* Pipeline step number fade */
+        .pipeline-track.animate .pipeline-step-num {
+            opacity: 0;
+            animation: fade-up 0.3s ease-out forwards;
+        }
+        .pipeline-track.animate .pipeline-step:nth-child(1) .pipeline-step-num { animation-delay: 0.05s; }
+        .pipeline-track.animate .pipeline-step:nth-child(2) .pipeline-step-num { animation-delay: 0.15s; }
+        .pipeline-track.animate .pipeline-step:nth-child(3) .pipeline-step-num { animation-delay: 0.25s; }
+        .pipeline-track.animate .pipeline-step:nth-child(4) .pipeline-step-num { animation-delay: 0.35s; }
+        .pipeline-track.animate .pipeline-step:nth-child(5) .pipeline-step-num { animation-delay: 0.45s; }
+        .pipeline-track.animate .pipeline-step:nth-child(6) .pipeline-step-num { animation-delay: 0.55s; }
+        .pipeline-track.animate .pipeline-step:nth-child(7) .pipeline-step-num { animation-delay: 0.65s; }
+
+        /* Card hover lift */
+        .example-card, .skill-card, .who-card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease, background 0.3s ease, border-color 0.3s ease;
+        }
+        .example-card:hover, .skill-card:hover, .who-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 40px var(--shadow-color);
+        }
+
+        .who-card:hover, .skill-group:hover, .example-card:hover, .persona-card:hover,
+        .test-role:hover, .anatomy-step:hover, .next-step:hover, .comparison-card:hover {
+            border-color: rgba(59, 130, 246, 0.3);
+        }
+
+        /* Stagger grid children */
+        .fade-stagger > * {
+            opacity: 0;
+            transform: translateY(16px);
+            transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+        }
+        .fade-stagger.visible > *:nth-child(1) { transition-delay: 0.0s; opacity: 1; transform: none; }
+        .fade-stagger.visible > *:nth-child(2) { transition-delay: 0.08s; opacity: 1; transform: none; }
+        .fade-stagger.visible > *:nth-child(3) { transition-delay: 0.16s; opacity: 1; transform: none; }
+        .fade-stagger.visible > *:nth-child(4) { transition-delay: 0.24s; opacity: 1; transform: none; }
+        .fade-stagger.visible > *:nth-child(5) { transition-delay: 0.32s; opacity: 1; transform: none; }
+        .fade-stagger.visible > *:nth-child(6) { transition-delay: 0.40s; opacity: 1; transform: none; }
+
+        /* Reduced motion */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+            .blob, .particle, .hero-ribbon, .mouse-glow { display: none !important; }
+        }
+
+        /* Who Section */
+        .who-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 24px;
+            margin-top: 32px;
+        }
+
+        @media (max-width: 768px) {
+            .who-grid { grid-template-columns: 1fr; }
+        }
+
+        .who-card {
+            padding: 32px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+        }
+
+        .who-card h3 {
+            color: var(--accent);
+            margin-bottom: 8px;
+        }
+
+        .who-card p {
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
+        /* Language switcher */
+        [data-lang] { display: none; }
+        [data-lang="en"] { display: block; }
+        span[data-lang="en"], a[data-lang="en"] { display: inline; }
+        body.lang-zh [data-lang="en"],
+        body.lang-ja [data-lang="en"],
+        body.lang-de [data-lang="en"] { display: none; }
+        body.lang-zh span[data-lang="en"],
+        body.lang-ja span[data-lang="en"],
+        body.lang-de span[data-lang="en"],
+        body.lang-zh a[data-lang="en"],
+        body.lang-ja a[data-lang="en"],
+        body.lang-de a[data-lang="en"] { display: none; }
+        body.lang-zh [data-lang="zh"],
+        body.lang-ja [data-lang="ja"],
+        body.lang-de [data-lang="de"] { display: block; }
+        body.lang-zh span[data-lang="zh"],
+        body.lang-ja span[data-lang="ja"],
+        body.lang-de span[data-lang="de"],
+        body.lang-zh a[data-lang="zh"],
+        body.lang-ja a[data-lang="ja"],
+        body.lang-de a[data-lang="de"] { display: inline; }
+        .lang-select {
+            background: var(--bg-code);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: border-color 0.2s, color 0.2s;
+            outline: none;
+            touch-action: manipulation;
+        }
+        .lang-select:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+        .lang-select:hover { border-color: var(--text-muted); color: var(--text); }
+        .lang-select option { background: var(--bg); color: var(--text); }
+
+        /* Divider */
+        .divider {
+            width: 100%;
+            height: 1px;
+            background: var(--border);
+            margin: 0;
+        }
+
+        /* Sticky Nav */
+        .navbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            background: var(--nav-bg);
+            -webkit-backdrop-filter: blur(12px);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 0;
+            transform: translateY(-100%);
+            transition: transform 0.3s;
+        }
+        .navbar.visible { transform: translateY(0); }
+        .navbar .container { display: flex; justify-content: space-between; align-items: center; }
+        .navbar-brand { font-weight: 700; font-size: 20px; color: var(--text); text-decoration: none; }
+        .navbar-brand span { color: var(--accent); }
+        .navbar-links { display: flex; gap: 24px; }
+        .navbar-links a { color: var(--text-muted); text-decoration: none; font-size: 14px; font-weight: 500; transition: color 0.2s; }
+        .navbar-links a:hover { color: var(--text); }
+        .navbar-right { display: flex; align-items: center; gap: 16px; }
+
+        /* Theme toggle */
+        .theme-toggle {
+            background: none;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 6px;
+            cursor: pointer;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: border-color 0.3s, color 0.3s, background 0.3s;
+            line-height: 1;
+            touch-action: manipulation;
+        }
+        .theme-toggle:hover { color: var(--text); border-color: var(--text-muted); }
+        .icon-moon { display: none; }
+        body.light .icon-sun { display: none; }
+        body.light .icon-moon { display: block; }
+
+        @media (max-width: 768px) { .navbar-links { display: none; } }
+
+        /* Pipeline descriptions */
+
+        /* Skills grid */
+        .skills-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 24px; margin-top: 32px; }
+        .skill-group { padding: 24px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-card); }
+        .skill-group h3 { font-size: 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+        .skill-group .skill-list { display: flex; flex-wrap: wrap; gap: 6px; }
+        .skill-group .skill-tag { font-size: 13px; }
+
+        /* Example cards */
+        .examples-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 32px; }
+        @media (max-width: 768px) { .examples-grid { grid-template-columns: 1fr; } }
+        .example-card { padding: 24px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-card); }
+        .example-card h3 { font-size: 18px; margin-bottom: 12px; }
+        .example-card .example-flow { font-family: 'JetBrains Mono', monospace; font-size: 14px; color: var(--text-muted); line-height: 2; }
+        .example-card .example-flow .cmd { color: var(--green); }
+        .example-card .example-flow .output { color: var(--accent); }
+
+        /* Persona cards */
+        .personas-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 32px; }
+        @media (max-width: 768px) { .personas-grid { grid-template-columns: 1fr; } }
+        .persona-card { padding: 32px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-card); text-align: center; }
+        .persona-card .persona-icon { font-size: 48px; margin-bottom: 16px; }
+        .persona-card h3 { font-size: 20px; margin-bottom: 4px; }
+        .persona-card .persona-tagline { color: var(--accent); font-style: italic; font-size: 14px; margin-bottom: 12px; }
+        .persona-card p { color: var(--text-muted); font-size: 14px; }
+
+        /* How Skills Work */
+        .skills-anatomy { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 32px; }
+        @media (max-width: 768px) { .skills-anatomy { grid-template-columns: repeat(2, 1fr); } }
+        .anatomy-step { padding: 24px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-card); text-align: center; }
+        .anatomy-step .step-num { font-size: 32px; font-weight: 800; color: var(--accent); margin-bottom: 8px; }
+        .anatomy-step h4 { font-size: 16px; margin-bottom: 8px; }
+        .anatomy-step p { color: var(--text-muted); font-size: 14px; }
+
+        /* Project structure */
+        .tree-block { font-family: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', 'SF Mono', Consolas, monospace; font-size: 14px; line-height: 1.8; color: var(--text-muted); white-space: pre; overflow-x: auto; }
+        .tree-block .dir { color: var(--accent); }
+        .tree-block .file { color: var(--text-muted); }
+        .tree-block .desc { color: var(--tree-desc); }
+
+        /* What's Next */
+        .next-steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-top: 32px; }
+        @media (max-width: 768px) { .next-steps { grid-template-columns: 1fr; } }
+        .next-step { padding: 24px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-card); }
+        .next-step .step-num { font-size: 24px; font-weight: 800; color: var(--accent); margin-bottom: 8px; }
+        .next-step h4 { font-size: 15px; margin-bottom: 6px; }
+        .next-step p { color: var(--text-muted); font-size: 14px; }
+
+        /* Output tag */
+        .output-tag { display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--green); background: rgba(34, 197, 94, 0.1); padding: 2px 8px; border-radius: 4px; margin: 2px; }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 16px;
+            z-index: 9999;
+            padding: 8px 16px;
+            background: var(--accent);
+            color: white;
+            border-radius: 4px;
+            font-size: 14px;
+            text-decoration: none;
+        }
+        .skip-link:focus { top: 16px; }
+
+    </style>
+</head>
+<body class="light">
+    <a href="#main" class="skip-link">Skip to content</a>
+    <div class="bg-glow"></div>
+    <nav class="navbar" id="navbar">
+        <div class="container">
+            <a href="#" class="navbar-brand">t<span>GD</span></a>
+            <div class="navbar-right">
+                <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">
+                    <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                    <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                </button>
+                <select class="lang-select" onchange="setLang(this.value)">
+                    <option value="en">EN</option>
+                    <option value="zh">繁中</option>
+                    <option value="ja">日本語</option>
+                    <option value="de">DE</option>
+                </select>
+                <div class="navbar-links">
+                    <a href="#why">Why</a>
+                    <a href="#pipeline">Pipeline</a>
+                    <a href="#commands">Commands</a>
+                    <a href="#skills">Skills</a>
+                    <a href="#examples">Examples</a>
+                    <a href="#faq">FAQ</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+<main id="main">
+    <!-- Hero -->
+    <section class="hero">
+
+        <div class="hero-content">
+            <div class="hero-badge">✨ Open Source • Apache 2.0 License • 28 Skills</div>
+            <p class="hero-tagline">The Agentic PDLC Harness</p>
+            <h1>t<span>GD</span></h1>
+            <p class="hero-subtitle">
+                <span data-lang="en">Your AI agent wrote 500 lines of code. Did it run the tests? Read your codebase? Write a spec?
+                <strong>Probably not.</strong> tGD is a 7-stage pipeline that forces agents to follow the same workflow you would — Map → Define → Plan → Develop → Verify → Review → Ship. No shortcuts. No "should work". Just evidence.</span>
+                <span data-lang="zh">你的 AI agent 寫了 500 行 code。它有跑測試嗎？讀過你的 codebase？寫過 spec 嗎？
+                <strong>八成沒有。</strong>tGD 是一個 7 階段的 pipeline，強制 agent 跟你一樣走完整流程 — Map → Define → Plan → Develop → Verify → Review → Ship。沒有捷徑。不准「應該能用」。只看證據。</span>
+                <span data-lang="ja">AI エージェントが500行のコードを書いた。テストは走ったか？コードベースは読んだか？スペックは書いたか？
+                <strong>たぶん書いてない。</strong>tGD は7段階のパイプライン。エージェントにあなたと同じワークフォローを強制する — Map → Define → Plan → Develop → Verify → Review → Ship。 shortcuts なし。「動くはず」なし。証拠だけ。</span>
+                <span data-lang="de">Dein AI-Agent hat 500 Zeilen Code geschrieben. Hat er die Tests laufen lassen? Deine Codebase gelesen? Ein Spec geschrieben?
+                <strong>Wahrscheinlich nicht.</strong> tGD ist eine 7-Stufen-Pipeline, die Agenten zwingt, denselben Workflow zu befolgen wie du — Map → Define → Plan → Develop → Verify → Review → Ship. Keine Abkürzungen. Kein "sollte funktionieren". Nur Beweise.</span>
+            </p>
+            <div class="hero-cta">
+                <a href="#quick-start" class="btn btn-primary">Get Started →</a>
+                <a href="https://github.com/openclawyhwang-hub/tGD" class="btn btn-secondary" target="_blank">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
+                    </svg>
+                    GitHub
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Stats -->
+    <div class="container">
+        <div class="stats">
+            <div class="stat">
+                <div class="stat-number">28</div>
+                <div class="stat-label">Skills</div>
+            </div>
+            <div class="stat">
+                <div class="stat-number">7</div>
+                <div class="stat-label">Pipeline Stages</div>
+            </div>
+            <div class="stat">
+                <div class="stat-number">5</div>
+                <div class="stat-label">Supported CLIs</div>
+            </div>
+            <div class="stat">
+                <div class="stat-number">30s</div>
+                <div class="stat-label">Setup Time</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Why tGD -->
+    <section id="why">
+        <div class="container">
+            <h2 class="fade-in"><span data-lang="en">Why tGD?</span><span data-lang="zh">為什麼需要 tGD？</span>
+                <span data-lang="ja">なぜ tGD なのか？</span>
+                <span data-lang="de">Warum tGD?</span></h2>
+            <p class="section-subtitle fade-in"><span data-lang="en">The problem isn't that agents can't code. It's that nobody holds them accountable.</span><span data-lang="zh">問題不是 agent 不會寫 code，而是沒有人管得住它。</span>
+                <span data-lang="ja">問題はエージェントがコードを書けないことではない。誰も責任を持たないことだ。</span>
+                <span data-lang="de">Das Problem ist nicht, dass Agenten nicht coden können. Es ist, dass niemand sie zur Rechenschaft zieht.</span></p>
+            
+            <div class="comparison fade-in">
+                <div class="comparison-card before">
+                    <h3>❌ <span data-lang="en">Without a harness</span><span data-lang="zh">沒有 harness</span>
+                <span data-lang="ja">ハーネスなし</span>
+                <span data-lang="de">Ohne Harness</span></h3>
+                    <ul>
+                        <li><span data-lang="en">Agent says "should work" — tests never ran</span><span data-lang="zh">Agent 說「應該可以吧」——結果根本沒跑測試</span><span data-lang="ja">「動くはず」と言ってテスト実行ゼロ</span><span data-lang="de">Agent sagt "sollte funktionieren" — nie getestet</span></li>
+                        <li><span data-lang="en">Writes 500 lines before reading your codebase</span><span data-lang="zh">先寫 500 行，連 codebase 都沒看過</span><span data-lang="ja">コードベース読まずに500行書いちゃう</span><span data-lang="de">Schreibt 500 Zeilen bevor es den Codebase liest</span></li>
+                        <li><span data-lang="en">Skips spec, ships broken PR, disappears</span><span data-lang="zh">跳過 spec，丟一個壞掉的 PR 就消失</span><span data-lang="ja">Spec 飛ばして壊れた PR 送って消える</span><span data-lang="de">Überspringt Spec, liefert kaputten PR, verschwindet</span></li>
+                        <li><span data-lang="en">You debug what the agent shipped</span><span data-lang="zh">你自己 debug agent 交出來的東西</span><span data-lang="ja">君が agent のデバッグをやることになる</span><span data-lang="de">Du darfst debuggen was der Agent geliefert hat</span></li>
+                    </ul>
+                </div>
+                <div class="comparison-card after">
+                    <h3>✅ <span data-lang="en">With tGD</span><span data-lang="zh">有了 tGD</span>
+                <span data-lang="ja">tGD あり</span>
+                <span data-lang="de">Mit tGD</span></h3>
+                    <ul>
+                        <li><span data-lang="en">Agent says "34/34 pass" — shows the output</span><span data-lang="zh">Agent 說「34/34 pass」——附上實際輸出</span><span data-lang="ja">「34/34 pass」— 出力を見せてくれる</span><span data-lang="de">Agent sagt "34/34 bestanden" — zeigt den Output</span></li>
+                        <li><span data-lang="en">Reads codebase first, writes 50 lines that pass</span><span data-lang="zh">先讀 codebase，寫 50 行就能 pass</span><span data-lang="ja">まずコードベース読んで、通る50行を書く</span><span data-lang="de">Liest erst den Codebase, schreibt 50 Zeilen die bestehen</span></li>
+                        <li><span data-lang="en">Spec → Plan → Code → Verify — no stage skipped</span><span data-lang="zh">Spec → Plan → Code → Verify——每個階段都不跳過</span><span data-lang="ja">Spec → Plan → Code → Verify — ステップ飛ばしなし</span><span data-lang="de">Spec → Plan → Code → Verify — keine Stufe übersprungen</span></li>
+                        <li><span data-lang="en">You review what the agent proved</span><span data-lang="zh">你審查 agent 證明過的成果</span><span data-lang="ja">agent が証明したものをレビューするだけ</span><span data-lang="de">Du reviewst was der Agent bewiesen hat</span></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- Who is this for -->
+    <section id="who">
+        <div class="container">
+            <h2 class="fade-in"><span data-lang="en">Who is this for?</span><span data-lang="zh">適合誰用？</span>
+                <span data-lang="ja">誰のため？</span>
+                <span data-lang="de">Für wen?</span></h2>
+            <p class="section-subtitle fade-in"><span data-lang="en">tGD works for any team size, any project stage.</span><span data-lang="zh">不管團隊大小、專案什麼階段，tGD 都能用。</span><span data-lang="ja">チームの大きさやプロジェクトの段階を問わない。</span><span data-lang="de">tGD funktioniert für jede Teamgröße und Projektphase.</span></p>
+            
+            <div class="who-grid fade-stagger">
+                <div class="who-card">
+                    <h3>🧑‍💻 <span data-lang="en">Solo Dev</span><span data-lang="zh">獨立開發者</span><span data-lang="ja">ソロ開発者</span><span data-lang="de">Solo-Entwickler</span></h3>
+                    <p><span data-lang="en">One agent, disciplined workflow. Ship features while the agent handles specs, tests, and code review.</span><span data-lang="zh">一個人 + 一個 agent，紀律化工作流。agent 處理 spec、測試和 code review，你專心出功能就好。</span><span data-lang="ja">エージェント1体で規律あるワークフロー。Spec・テスト・レビューは agent に任せて、機能を出荷。</span><span data-lang="de">Ein Agent, disziplinierter Workflow. Features shippen während der Agent Specs, Tests und Review übernimmt.</span></p>
+                </div>
+                <div class="who-card">
+                    <h3>👥 <span data-lang="en">Team Lead</span><span data-lang="zh">團隊主管</span><span data-lang="ja">チームリード</span><span data-lang="de">Team Lead</span></h3>
+                    <p><span data-lang="en">Enforce standards across AI-generated code. Every PR follows the same 7-stage pipeline — no exceptions.</span><span data-lang="zh">統一管理 AI 產生的 code。每個 PR 都走同一套 7 階段 pipeline——沒有例外。</span><span data-lang="ja">AI が生成したコード全体に基準を適用。すべての PR が同じ7ステージ pipeline を通る——例外なし。</span><span data-lang="de">Standards für AI-generierten Code durchsetzen. Jeder PR durchläuft dieselbe 7-Stufen-Pipeline — keine Ausnahmen.</span></p>
+                </div>
+                <div class="who-card">
+                    <h3>🚀 <span data-lang="en">Startup</span><span data-lang="zh">新創公司</span><span data-lang="ja">スタートアップ</span><span data-lang="de">Startup</span></h3>
+                    <p><span data-lang="en">Move fast without breaking things. The harness catches agent mistakes before they reach production.</span><span data-lang="zh">快速迭代還不會壞事。harness 在 agent 犯錯到上線前就攔住了。</span><span data-lang="ja">壊さずに速く動く。エージェントのミスを本番に届く前にキャッチ。</span><span data-lang="de">Schnell sein ohne etwas zu zerstören. Der Harness fängt Agent-Fehler bevor sie Produktion erreichen.</span></p>
+                </div>
+                <div class="who-card">
+                    <h3>🏢 <span data-lang="en">Enterprise</span><span data-lang="zh">大型企業</span><span data-lang="ja">エンタープライズ</span><span data-lang="de">Enterprise</span></h3>
+                    <p><span data-lang="en">Quality gates for AI development. Security, performance, and compliance enforced by the pipeline.</span><span data-lang="zh">AI 開發品質關卡。安全性、效能、合規，pipeline 全部把關。</span><span data-lang="ja">AI 開発の品質ゲート。セキュリティ・パフォーマンス・コンプライアンスを pipeline が強制。</span><span data-lang="de">Quality Gates für KI-Entwicklung. Sicherheit, Performance und Compliance durch die Pipeline erzwungen.</span></p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- Pipeline -->
+    <section id="pipeline">
+        <div class="container">
+            <h2 class="fade-in"><span data-lang="en">The Pipeline</span><span data-lang="zh">工作流程</span>
+                <span data-lang="ja">パイプライン</span>
+                <span data-lang="de">Pipeline</span></h2>
+            <p class="section-subtitle fade-in"><span data-lang="en">7 stages from idea to production. Each stage gates the next.</span><span data-lang="zh">7 個階段，從想法到生產環境。每個階段關卡守護下一個。</span>
+                <span data-lang="ja">アイデアから本番環境まで7つのステージ。各ステージが次のステージをゲートキープする。</span>
+                <span data-lang="de">7 Stufen von der Idee bis zur Produktion. Jede Stufe kontrolliert den Übergang zur nächsten.</span></p>
+            
+            <div class="pipeline-track fade-in">
+            <div class="pipeline">
+                <div class="pipeline-step">
+                    <div class="pipeline-step-num">STEP 01</div>
+                    <div class="pipeline-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg></div>
+                    <div class="pipeline-step-info">
+                        <div class="pipeline-label">MAP</div>
+                        <div class="pipeline-cmd">/tgd-map</div>
+                        <div class="pipeline-output"><code>CONTEXT.md</code></div>
+                    </div>
+                </div>
+                <div class="pipeline-step">
+                    <div class="pipeline-step-num">STEP 02</div>
+                    <div class="pipeline-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
+                    <div class="pipeline-step-info">
+                        <div class="pipeline-label">DEFINE</div>
+                        <div class="pipeline-cmd">/tgd-define</div>
+                        <div class="pipeline-output"><code>PRD.md</code> <code>SPEC.md</code> <code>DESIGN.md</code></div>
+                    </div>
+                </div>
+                <div class="pipeline-step">
+                    <div class="pipeline-step-num">STEP 03</div>
+                    <div class="pipeline-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
+                    <div class="pipeline-step-info">
+                        <div class="pipeline-label">PLAN</div>
+                        <div class="pipeline-cmd">/tgd-plan</div>
+                        <div class="pipeline-output"><code>TASKS.md</code></div>
+                    </div>
+                </div>
+                <div class="pipeline-step">
+                    <div class="pipeline-step-num">STEP 04</div>
+                    <div class="pipeline-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></div>
+                    <div class="pipeline-step-info">
+                        <div class="pipeline-label">DEVELOP</div>
+                        <div class="pipeline-cmd">/tgd-develop</div>
+                        <div class="pipeline-output"><code>Code</code> + <code>Tests</code></div>
+                    </div>
+                </div>
+                <div class="pipeline-step">
+                    <div class="pipeline-step-num">STEP 05</div>
+                    <div class="pipeline-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+                    <div class="pipeline-step-info">
+                        <div class="pipeline-label">VERIFY</div>
+                        <div class="pipeline-cmd">/tgd-verify</div>
+                        <div class="pipeline-output"><code>All green ✓</code></div>
+                    </div>
+                </div>
+                <div class="pipeline-step">
+                    <div class="pipeline-step-num">STEP 06</div>
+                    <div class="pipeline-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg></div>
+                    <div class="pipeline-step-info">
+                        <div class="pipeline-label">REVIEW</div>
+                        <div class="pipeline-cmd">/tgd-review</div>
+                        <div class="pipeline-output"><code>Review report</code></div>
+                    </div>
+                </div>
+                <div class="pipeline-step">
+                    <div class="pipeline-step-num">STEP 07</div>
+                    <div class="pipeline-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg></div>
+                    <div class="pipeline-step-info">
+                        <div class="pipeline-label">SHIP</div>
+                        <div class="pipeline-cmd">/tgd-ship</div>
+                        <div class="pipeline-output"><code>PR</code> + <code>Deploy</code></div>
+                    </div>
+                </div>
+            </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <section id="examples">
+        <div class="container">
+            <h2 class="fade-in"><span data-lang="en">Real-world Examples</span><span data-lang="zh">實際範例</span>
+                <span data-lang="ja">実例</span>
+                <span data-lang="de">Praxisbeispiele</span></h2>
+            <p class="section-subtitle fade-in"><span data-lang="en">See tGD in action across different scenarios.</span><span data-lang="zh">看 tGD 在不同場景的實際運作。</span>
+                <span data-lang="ja">異なるシナリオでの tGD の実際の動作。</span>
+                <span data-lang="de">Sehen Sie tGD in Aktion über verschiedene Szenarien.</span></p>
+
+            <div class="examples-grid fade-stagger">
+                <div class="example-card">
+                    <h3>🔐 <span data-lang="en">Add User Authentication</span><span data-lang="zh">加入使用者驗證</span><span data-lang="ja">ユーザー認証を追加</span><span data-lang="de">User-Authentifizierung hinzufügen</span></h3>
+                    <div class="example-flow">
+                        <span class="cmd">&gt; /tgd-define <span data-lang="en">I want JWT auth</span><span data-lang="zh">我要 JWT 驗證</span><span data-lang="ja">JWT 認証がほしい</span><span data-lang="de">Ich möchte JWT-Auth</span></span><br>
+                        <span data-lang="en">Agent interviews you:</span><span data-lang="zh">Agent 訪問你：</span><span data-lang="ja">agent がヒアリング:</span><span data-lang="de">Agent interviewt dich:</span><br>
+                        <span data-lang="en">"Session or token? OAuth provider?"</span><span data-lang="zh">「Session 還是 token？OAuth 用哪家？」</span><span data-lang="ja">「セッション？トークン？OAuth プロバイダーは？」</span><span data-lang="de">"Session oder Token? OAuth-Provider?"</span><br>
+                        <span class="output">→ PRD.md + SPEC.md <span data-lang="en">created</span><span data-lang="zh">建立完成</span><span data-lang="ja">作成完了</span><span data-lang="de">erstellt</span></span><br>
+                        <span class="cmd">&gt; /tgd-plan</span><br>
+                        <span class="output">→ <span data-lang="en">5 atomic tasks → Jira synced</span><span data-lang="zh">5 個原子任務 → Jira 同步完成</span><span data-lang="ja">5つのアトミックタスク → Jira 同期</span><span data-lang="de">5 atomare Tasks → Jira synchronisiert</span></span><br>
+                        <span class="cmd">&gt; /tgd-develop</span><br>
+                        <span class="output">→ TDD: <span data-lang="en">12 tests, all green ✅</span><span data-lang="zh">12 個測試，全綠 ✅</span><span data-lang="ja">12テスト全部グリーン ✅</span><span data-lang="de">12 Tests, alle grün ✅</span></span>
+                    </div>
+                </div>
+                <div class="example-card">
+                    <h3>🐛 <span data-lang="en">Fix a Production Bug</span><span data-lang="zh">修復上線 Bug</span><span data-lang="ja">本番バグを修正</span><span data-lang="de">Production-Bug fixen</span></h3>
+                    <div class="example-flow">
+                        <span class="cmd">&gt; /tgd-verify</span><br>
+                        <span data-lang="en">Found: failing test in auth middleware</span><span data-lang="zh">找到：auth middleware 測試失敗</span><span data-lang="ja">発見: auth ミドルウェアでテスト失敗</span><span data-lang="de">Gefunden: fehlgeschlagener Test im Auth-Middleware</span><br>
+                        <span data-lang="en">Root cause: token expiry edge case</span><span data-lang="zh">根本原因：token 過期邊界情況</span><span data-lang="ja">原因: トークン期限切れのエッジケース</span><span data-lang="de">Ursache: Token-Ablauf Edge Case</span><br>
+                        <span class="cmd">&gt; /tgd-develop <span data-lang="en">fix token refresh</span><span data-lang="zh">修復 token refresh</span><span data-lang="ja">トークンリフレッシュ修正</span><span data-lang="de">Token-Refresh fixen</span></span><br>
+                        <span class="output">→ <span data-lang="en">3 new tests, all green ✅</span><span data-lang="zh">3 個新測試，全綠 ✅</span><span data-lang="ja">新しいテスト3つ、全部グリーン ✅</span><span data-lang="de">3 neue Tests, alle grün ✅</span></span><br>
+                        <span class="cmd">&gt; /tgd-review</span><br>
+                        <span class="output">→ <span data-lang="en">Code quality: PASS</span><span data-lang="zh">程式碼品質：PASS</span><span data-lang="ja">コード品質: PASS</span><span data-lang="de">Code-Qualität: PASS</span></span><br>
+                        <span class="output">→ <span data-lang="en">Security audit: PASS</span><span data-lang="zh">資安審計：PASS</span><span data-lang="ja">セキュリティ監査: PASS</span><span data-lang="de">Security-Audit: PASS</span></span>
+                    </div>
+                </div>
+                <div class="example-card">
+                    <h3>🚀 <span data-lang="en">Ship with Confidence</span><span data-lang="zh">放心上線</span><span data-lang="ja">自信を持ってシップ</span><span data-lang="de">Selbstbewusst shippen</span></h3>
+                    <div class="example-flow">
+                        <span class="cmd">&gt; /tgd-ship</span><br>
+                        <span data-lang="en">Running 3 parallel reviews...</span><span data-lang="zh">執行 3 個並行審查中...</span><span data-lang="ja">3つのレビューを並列実行中...</span><span data-lang="de">3 parallele Reviews laufen...</span><br>
+                        <span class="output">🧑‍💻 code-reviewer: ✅ <span data-lang="en">Approved</span><span data-lang="zh">通過</span><span data-lang="ja">承認</span><span data-lang="de">Genehmigt</span></span><br>
+                        <span class="output">🧪 test-engineer: ✅ <span data-lang="en">87% coverage</span><span data-lang="zh">87% 覆蓋率</span><span data-lang="ja">カバレッジ87%</span><span data-lang="de">87% Coverage</span></span><br>
+                        <span class="output">🔒 security-auditor: ✅ <span data-lang="en">No vulns</span><span data-lang="zh">零漏洞</span><span data-lang="ja">脆弱性なし</span><span data-lang="de">Keine Schwachstellen</span></span><br>
+                        <span class="output">→ <span data-lang="en">PR created, CI passing, deployed 🎉</span><span data-lang="zh">PR 建好了，CI 通過，部署完成 🎉</span><span data-lang="ja">PR 作成、CI パス、デプロイ完了 🎉</span><span data-lang="de">PR erstellt, CI grün, deployed 🎉</span></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- Commands -->
+    <section id="commands">
+        <div class="container">
+            <h2 class="fade-in"><span data-lang="en">Commands</span><span data-lang="zh">指令</span>
+                <span data-lang="ja">コマンド</span>
+                <span data-lang="de">Befehle</span></h2>
+            <p class="section-subtitle fade-in"><span data-lang="en">7 slash commands that map to the development lifecycle.</span><span data-lang="zh">7 個 slash command 對應開發生命週期。</span>
+                <span data-lang="ja">開発ライフサイクルに対応する7つのスラッシュコマンド。</span>
+                <span data-lang="de">7 Slash Commands für den Entwicklungs-Lebenszyklus.</span></p>
+            
+                        <div class="fade-in" style="overflow-x: auto;">
+                <table class="commands-table">
+                    <thead>
+                        <tr>
+                            <th>🎯 What</th>
+                            <th>⌨️ Command</th>
+                            <th>💡 Principle</th>
+                            <th>🔧 Skills</th>
+                            <th>📄 Output</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Understand</td>
+                            <td><span class="cmd-name">/tgd-map</span></td>
+                            <td>Context first</td>
+                            <td><span class="skill-tag">context-engineering</span> <span class="skill-tag">codegraph init</span></td>
+                            <td><span class="output-tag">CONTEXT.md</span> <span class="output-tag">knowledge-graph.json</span> <span class="output-tag">dashboard</span></td>
+                        </tr>
+                        <tr>
+                            <td>Define</td>
+                            <td><span class="cmd-name">/tgd-define</span></td>
+                            <td>Spec before code</td>
+                            <td><span class="skill-tag">interview-me</span> <span class="skill-tag">idea-refine</span> <span class="skill-tag">spec-driven-development</span></td>
+                            <td><span class="output-tag">PRD.md</span> <span class="output-tag">SPEC.md</span></td>
+                        </tr>
+                        <tr>
+                            <td>Plan</td>
+                            <td><span class="cmd-name">/tgd-plan</span></td>
+                            <td>Atomic tasks</td>
+                            <td><span class="skill-tag">planning-and-task-breakdown</span> <span class="skill-tag">jira-auto-sync</span></td>
+                            <td><span class="output-tag">TASKS.md</span> <span class="output-tag">Jira issues</span></td>
+                        </tr>
+                        <tr>
+                            <td>Develop</td>
+                            <td><span class="cmd-name">/tgd-develop</span></td>
+                            <td>One slice at a time</td>
+                            <td><span class="skill-tag">source-driven-development</span> <span class="skill-tag">incremental-implementation</span> <span class="skill-tag">test-driven-development</span> <span class="skill-tag">verification-before-completion</span></td>
+                            <td><span class="output-tag">Code + Tests</span></td>
+                        </tr>
+                        <tr>
+                            <td>Verify</td>
+                            <td><span class="cmd-name">/tgd-verify</span></td>
+                            <td>Tests are proof</td>
+                            <td><span class="skill-tag">debugging-and-error-recovery</span> <span class="skill-tag">agent-browser</span></td>
+                            <td><span class="output-tag">All green ✅</span></td>
+                        </tr>
+                        <tr>
+                            <td>Review</td>
+                            <td><span class="cmd-name">/tgd-review</span></td>
+                            <td>Code health</td>
+                            <td><span class="skill-tag">code-review-and-quality</span> <span class="skill-tag">code-simplification</span></td>
+                            <td><span class="output-tag">Review report</span></td>
+                        </tr>
+                        <tr>
+                            <td>Ship</td>
+                            <td><span class="cmd-name">/tgd-ship</span></td>
+                            <td>Faster is safer</td>
+                            <td><span class="skill-tag">git-workflow-and-versioning</span> <span class="skill-tag">shipping-and-launch</span></td>
+                            <td><span class="output-tag">PR + Deploy</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <section id="skills">
+        <div class="container">
+            <h2 class="fade-in"><span data-lang="en">All 28 Skills</span><span data-lang="zh">全部 28 個 Skills</span>
+                <span data-lang="ja">全28スキル</span>
+                <span data-lang="de">Alle 28 Skills</span></h2>
+            <p class="section-subtitle fade-in"><span data-lang="en">Organized by lifecycle phase. Loaded on-demand — only what's needed.</span><span data-lang="zh">依生命週期階段組織。按需載入——只載入需要的。</span><span data-lang="ja">ライフサイクル別に整理。オンデマンドで必要なものだけロード。</span><span data-lang="de">Nach Lebenszyklus-Phase organisiert. On-Demand geladen — nur was gebraucht wird.</span></p>
+
+            <div class="skills-grid fade-stagger">
+                <div class="skill-group">
+                    <h3>🧭 Meta</h3>
+                    <div class="skill-list"><span class="skill-tag">using-tgd</span><span class="skill-tag">tgd-rules</span></div>
+                </div>
+                <div class="skill-group">
+                    <h3>📋 Define</h3>
+                    <div class="skill-list"><span class="skill-tag">interview-me</span><span class="skill-tag">idea-refine</span><span class="skill-tag">spec-driven-development</span></div>
+                </div>
+                <div class="skill-group">
+                    <h3>📐 Plan</h3>
+                    <div class="skill-list"><span class="skill-tag">planning-and-task-breakdown</span><span class="skill-tag">jira-auto-sync</span></div>
+                </div>
+                <div class="skill-group">
+                    <h3>⚡ Develop</h3>
+                    <div class="skill-list"><span class="skill-tag">subagent-driven-development</span><span class="skill-tag">incremental-implementation</span><span class="skill-tag">verification-before-completion</span><span class="skill-tag">test-driven-development</span><span class="skill-tag">context-engineering</span><span class="skill-tag">source-driven-development</span><span class="skill-tag">doubt-driven-development</span><span class="skill-tag">frontend-ui-engineering</span><span class="skill-tag">api-and-interface-design</span></div>
+                </div>
+                <div class="skill-group">
+                    <h3>🧪 Verify</h3>
+                    <div class="skill-list"><span class="skill-tag">agent-browser</span><span class="skill-tag">debugging-and-error-recovery</span></div>
+                </div>
+                <div class="skill-group">
+                    <h3>🔎 Review</h3>
+                    <div class="skill-list"><span class="skill-tag">code-review-and-quality</span><span class="skill-tag">code-simplification</span><span class="skill-tag">security-and-hardening</span><span class="skill-tag">performance-optimization</span></div>
+                </div>
+                <div class="skill-group">
+                    <h3>🚀 Ship</h3>
+                    <div class="skill-list"><span class="skill-tag">git-workflow-and-versioning</span><span class="skill-tag">ci-cd-and-automation</span><span class="skill-tag">deprecation-and-migration</span><span class="skill-tag">documentation-and-adrs</span><span class="skill-tag">shipping-and-launch</span></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- Testing -->
+    <section id="testing">
+        <div class="container">
+            <h2 class="fade-in"><span data-lang="en">Testing Strategy</span><span data-lang="zh">測試策略</span>
+                <span data-lang="ja">テスト戦略</span>
+                <span data-lang="de">Test-Strategie</span></h2>
+            <p class="section-subtitle fade-in"><span data-lang="en">Three stages, three roles. No lazy agent behavior.</span><span data-lang="zh">三個階段、三個角色。沒有懶 agent 行為。</span>
+                <span data-lang="ja">3つの段階、3つの役割。怠けエージェントの行動なし。</span>
+                <span data-lang="de">Drei Stufen, drei Rollen. Kein passives Agent-Verhalten.</span></p>
+            
+            <div class="test-roles fade-in">
+                <div class="test-role">
+                    <div class="test-role-icon">🔨</div>
+                    <h3><span data-lang="en">Builder</span><span data-lang="zh">建造者</span><span data-lang="ja">ビルダー</span><span data-lang="de">Builder</span></h3>
+                    <p><strong>/tgd-develop</strong></p>
+                    <p><span data-lang="en">Write tests alongside code. Red-Green-Refactor cycle. Unit tests only.</span><span data-lang="zh">邊寫 code 邊寫測試。紅-綠-重構循環。只寫 unit test。</span><span data-lang="ja">コードと同時にテストを書く。Red-Green-Refactor サイクル。ユニットテストのみ。</span><span data-lang="de">Tests zusammen mit Code schreiben. Red-Green-Refactor Zyklus. Nur Unit-Tests.</span></p>
+                </div>
+                <div class="test-role">
+                    <div class="test-role-icon">🔍</div>
+                    <h3><span data-lang="en">Inspector</span><span data-lang="zh">檢查員</span><span data-lang="ja">インスペクター</span><span data-lang="de">Inspektor</span></h3>
+                    <p><strong>/tgd-verify</strong></p>
+                    <p><span data-lang="en">Run all tests, fix failures. Integration + E2E. Debug pipeline.</span><span data-lang="zh">跑所有測試，修復失敗。Integration + E2E。Debug pipeline。</span><span data-lang="ja">全部のテスト実行、失敗を修正。結合テスト + E2E。デバッグ pipeline。</span><span data-lang="de">Alle Tests laufen lassen, Fehler fixen. Integration + E2E. Debug-Pipeline.</span></p>
+                </div>
+                <div class="test-role">
+                    <div class="test-role-icon">🕵️</div>
+                    <h3><span data-lang="en">Auditor</span><span data-lang="zh">稽核員</span><span data-lang="ja">監査担当</span><span data-lang="de">Auditor</span></h3>
+                    <p><strong>/tgd-review</strong></p>
+                    <p><span data-lang="en">Check test quality, coverage gaps. 80% unit, 15% integration, 5% E2E.</span><span data-lang="zh">檢查測試品質、覆蓋率缺口。80% unit、15% integration、5% E2E。</span><span data-lang="ja">テスト品質とカバレッジの穴をチェック。ユニット80%、結合15%、E2E 5%。</span><span data-lang="de">Test-Qualität und Coverage-Lücken prüfen. 80% Unit, 15% Integration, 5% E2E.</span></p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <section id="personas">
+        <div class="container">
+            <h2 class="fade-in"><span data-lang="en">Agent Personas</span><span data-lang="zh">Agent 角色</span>
+                <span data-lang="ja">エージェントペルソナ</span>
+                <span data-lang="de">Agent-Personas</span></h2>
+            <p class="section-subtitle fade-in"><span data-lang="en">Three specialized reviewers run in parallel during Ship. Each has a distinct lens.</span><span data-lang="zh">三個專門審查員在 Ship 階段並行執行。各有不同視角。</span>
+                <span data-lang="ja">Ship段階で3人の専門レビュアーが並列実行。それぞれ異なる視点。</span>
+                <span data-lang="de">Drei spezialisierte Reviewer laufen parallel in der Ship-Phase. Jeder mit anderer Perspektive.</span></p>
+
+            <div class="personas-grid fade-in">
+                <div class="persona-card">
+                    <div class="persona-icon">🧑‍💻</div>
+                    <h3>code-reviewer</h3>
+                    <div class="persona-tagline"><span data-lang="en">"Would a staff engineer approve this?"</span><span data-lang="zh">「資深工程師會不會 approve 這個？」</span><span data-lang="ja">「スタッフエンジニアがこれ承認するかな？」</span><span data-lang="de">"Würde ein Staff Engineer das absegnen?"</span></div>
+                    <p><span data-lang="en">Reviews code quality, architecture decisions, naming conventions, and design patterns. Ensures the code reads like it was written by a senior engineer.</span><span data-lang="zh">審查程式碼品質、架構決策、命名慣例和設計模式。確保 code 看起來像資深工程師寫的。</span><span data-lang="ja">コード品質・アーキテクチャ・命名規則・デザインパターンをレビュー。シニアエンジニアが書いたかのようにコードが読めるようにする。</span><span data-lang="de">Prüft Code-Qualität, Architektur-Entscheidungen, Namenskonventionen und Design-Patterns. Stellt sicher dass der Code liest wie von einem Senior-Engineer geschrieben.</span></p>
+                </div>
+                <div class="persona-card">
+                    <div class="persona-icon">🧪</div>
+                    <h3>test-engineer</h3>
+                    <div class="persona-tagline"><span data-lang="en">"Prove it works."</span><span data-lang="zh">「證明它能跑。」</span><span data-lang="ja">「動くことを見せろ」</span><span data-lang="de">"Beweis dass es funktioniert."</span></div>
+                    <p><span data-lang="en">QA specialist focused on test strategy, coverage gaps, edge cases, and the Prove-It pattern. Ensures 80% unit / 15% integration / 5% E2E ratio.</span><span data-lang="zh">QA 專家，專注測試策略、覆蓋率缺口、邊界情況和 Prove-It 模式。確保 80% unit / 15% integration / 5% E2E 比例。</span><span data-lang="ja">テスト戦略・カバレッジの穴・エッジケース・Prove-It パターンに特化した QA スペシャリスト。ユニット80%/結合15%/E2E 5% の比率を担保。</span><span data-lang="de">QA-Spezialist für Test-Strategie, Coverage-Lücken, Edge Cases und das Prove-It-Pattern. Sorgt für 80% Unit / 15% Integration / 5% E2E Verhältnis.</span></p>
+                </div>
+                <div class="persona-card">
+                    <div class="persona-icon">🔒</div>
+                    <h3>security-auditor</h3>
+                    <div class="persona-tagline"><span data-lang="en">"What could go wrong?"</span><span data-lang="zh">「哪裡會出問題？」</span><span data-lang="ja">「何が壊れる可能性がある？」</span><span data-lang="de">"Was könnte schiefgehen?"</span></div>
+                    <p><span data-lang="en">Vulnerability detection, OWASP compliance, dependency scanning, and threat modeling. Catches security issues before they reach production.</span><span data-lang="zh">漏洞偵測、OWASP 合規、依賴掃描和威脅建模。在上線前抓出資安問題。</span><span data-lang="ja">脆弱性検出・OWASP 準拠・依存関係スキャン・脅威モデリング。セキュリティ問題を本番に届く前にキャッチ。</span><span data-lang="de">Schwachstellen-Erkennung, OWASP-Konformität, Dependency-Scanning und Threat-Modeling. Fängt Security-Probleme bevor sie Produktion erreichen.</span></p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <section id="how-skills">
+        <div class="container">
+            <h2 class="fade-in"><span data-lang="en">How Skills Work</span><span data-lang="zh">Skills 如何運作</span>
+                <span data-lang="ja">スキルの仕組み</span>
+                <span data-lang="de">So funktionieren Skills</span></h2>
+            <p class="section-subtitle fade-in"><span data-lang="en">Each skill is a 4-part contract. Progressive disclosure — agents load details only when needed.</span><span data-lang="zh">每個 skill 都是四部分合約。漸進式揭露——agent 只在需要時載入細節。</span>
+                <span data-lang="ja">各スキルは4部構成の契約。プログレッシブディスクロージャ——エージェントは必要な時だけ詳細をロード。</span>
+                <span data-lang="de">Jeder Skill ist ein Vertrag aus 4 Teilen. Progressive Disclosure – Agent lädt Details nur bei Bedarf.</span></p>
+
+            <div class="skills-anatomy fade-in">
+                <div class="anatomy-step">
+                    <div class="step-num">01</div>
+                    <h4>Frontmatter</h4>
+                    <p><span data-lang="en">Name, description, triggers. Agent decides relevance in milliseconds.</span><span data-lang="zh">名稱、描述、觸發條件。Agent 毫秒內判斷相關性。</span><span data-lang="ja">名前・説明・トリガー。エージェントがミリ秒で関連性を判断。</span><span data-lang="de">Name, Beschreibung, Trigger. Agent entscheidet Relevanz in Millisekunden.</span></p>
+                </div>
+                <div class="anatomy-step">
+                    <div class="step-num">02</div>
+                    <h4>Workflow</h4>
+                    <p><span data-lang="en">Numbered steps with exact commands. No ambiguity, no guessing.</span><span data-lang="zh">編號步驟加上精確指令。沒有模糊空間，不用猜。</span><span data-lang="ja">番号付きステップと正確なコマンド。曖昧さなし、推測なし。</span><span data-lang="de">Nummerierte Schritte mit exakten Commands. Keine Mehrdeutigkeit, kein Raten.</span></p>
+                </div>
+                <div class="anatomy-step">
+                    <div class="step-num">03</div>
+                    <h4>Verification</h4>
+                    <p><span data-lang="en">Exit criteria. The agent must prove it worked before moving on.</span><span data-lang="zh">退出標準。Agent 必須證明有效才能繼續。</span><span data-lang="ja">終了条件。エージェントは動いたことを証明してから次に進む。</span><span data-lang="de">Exit-Kriterien. Der Agent muss beweisen dass es funktioniert bevor es weitergeht.</span></p>
+                </div>
+                <div class="anatomy-step">
+                    <div class="step-num">04</div>
+                    <h4>Anti-rationalization</h4>
+                    <p><span data-lang="en">Blocks lazy shortcuts. "I'll just quickly implement this" → denied.</span><span data-lang="zh">擋住懶惰捷徑。「我快速實作一下就好」→ 不准。</span><span data-lang="ja">手抜きショートカットをブロック。「ちょっとサクッと実装するね」→ 却下。</span><span data-lang="de">Blockt faule Abkürzungen. "Ich implementier das schnell" → verweigert.</span></p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+    <!-- Project Structure -->
+    <section id="structure">
+        <div class="container">
+            <h2 class="fade-in"><span data-lang="en">Project Structure</span><span data-lang="zh">專案結構</span>
+                <span data-lang="ja">プロジェクト構造</span>
+                <span data-lang="de">Projektstruktur</span></h2>
+            <p class="section-subtitle fade-in"><span data-lang="en">Clean separation: skills, agents, commands, and references.</span><span data-lang="zh">清晰分離：skills、agents、commands 和 references。</span>
+                <span data-lang="ja">明確な分離：スキル、エージェント、コマンド、リファレンス。</span>
+                <span data-lang="de">Sauber getrennt: Skills, Agents, Commands und References.</span></p>
+
+            <div class="fade-in">
+                <div class="code-block tree-block">
+<span class="dir">tGD/</span>
+  <span class="dir">skills/</span>                <span class="desc"># 28 skill definitions</span>
+    <span class="dir">incremental-implementation/</span>
+      <span class="file">SKILL.md</span>
+      <span class="dir">scripts/</span>
+    <span class="dir">test-driven-development/</span>
+    <span class="dir">...</span>
+  <span class="dir">agents/</span>                <span class="desc"># 3 persona definitions</span>
+    <span class="file">code-reviewer.md</span>
+    <span class="file">test-engineer.md</span>
+    <span class="file">security-auditor.md</span>
+  <span class="dir">.claude/commands/</span>      <span class="desc"># Claude Code commands</span>
+  <span class="dir">.opencode/commands/</span>    <span class="desc"># OpenCode commands</span>
+  <span class="dir">.gemini/commands/</span>      <span class="desc"># Gemini CLI commands</span>
+  <span class="dir">.codex/prompts/</span>        <span class="desc"># Codex CLI prompts</span>
+  <span class="dir">.pi/extensions/</span>        <span class="desc"># Pi extension</span>
+  <span class="dir">references/</span>            <span class="desc"># Architecture docs</span>
+  <span class="dir">docs/</span>                  <span class="desc"># Landing page</span>
+  <span class="file">tgd</span>                     <span class="desc"># CLI entry point</span>
+  <span class="file">AGENTS.md</span>              <span class="desc"># Agent instructions</span>
+  <span class="file">README.md</span>              <span class="desc"># Full documentation</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- Output Structure -->
+    <section id="output-structure">
+        <div class="container">
+            <h2 class="fade-in"><span data-lang="en">Output Structure</span><span data-lang="zh">產出結構</span>
+                <span data-lang="ja">出力構造</span>
+                <span data-lang="de">Ausgabestruktur</span></h2>
+            <p class="section-subtitle fade-in"><span data-lang="en">tGD is a sibling to your project repos. Feature-first, not phase-first.</span><span data-lang="zh">tGD 是專案 repo 的同層級目錄。以功能為單位，不是以階段。</span>
+                <span data-lang="ja">tGDはプロジェクトrepoの兄弟ディレクトリ。フェーズではなく機能単位。</span>
+                <span data-lang="de">tGD ist ein Geschwister-Repo. Feature-first, nicht Phase-first.</span></p>
+
+            <div class="fade-in" style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+                <div>
+                    <h4 style="color:var(--accent);margin-bottom:8px;font-size:14px"><span data-lang="en">🗂️ Workspace</span><span data-lang="zh">🗂️ 工作區</span><span data-lang="ja">🗂️ ワークスペース</span><span data-lang="de">🗂️ Workspace</span></h4>
+                    <div class="code-block tree-block" style="font-size:13px">
+<span class="dir">workspace/</span>
+├── <span class="dir">my-project/</span>              <span class="desc"># Code repo</span>
+│   ├── <span class="file">.codegraph → tGD/</span>     <span class="desc"># symlink</span>
+│   ├── <span class="dir">tGD/</span>                  <span class="desc"># scan data</span>
+│   └── <span class="dir">src/</span>
+├── <span class="dir">my-project-frontend/</span>     <span class="desc"># Code repo</span>
+│
+└── <span class="dir">my-project-tGD/</span>          <span class="desc"># ← $TGD_DIR (sibling)</span>
+    ├── <span class="file">CONTEXT.md</span>             <span class="desc"># Product-level</span>
+    ├── <span class="file">CHANGELOG.md</span>           <span class="desc"># Unified version</span>
+    └── <span class="dir">.scans/</span>               <span class="desc"># Centralized data</span>
+                    </div>
+                </div>
+                <div>
+                    <h4 style="color:var(--accent);margin-bottom:8px;font-size:14px"><span data-lang="en">📁 Feature Folder</span><span data-lang="zh">📁 功能資料夾</span><span data-lang="ja">📁 フィーチャーフォルダ</span><span data-lang="de">📁 Feature-Ordner</span></h4>
+                    <div class="code-block tree-block" style="font-size:13px">
+<span class="dir">$TGD_DIR/</span>
+└── <span class="dir">&lt;feature-name&gt;/</span>         <span class="desc"># Feature-first</span>
+    ├── <span class="file">PRD.md</span>                 <span class="desc"># What & Why</span>
+    ├── <span class="file">SPEC.md</span>                <span class="desc"># How (tagged by repo)</span>
+    ├── <span class="file">DESIGN.md</span>              <span class="desc"># UI (if applicable)</span>
+    ├── <span class="dir">prototype/</span>             <span class="desc"># HTML mockups</span>
+    ├── <span class="file">TASKS.md</span>               <span class="desc"># BDD tasks (tagged)</span>
+    ├── <span class="file">TEST-REPORT.md</span>         <span class="desc"># Test evidence</span>
+    ├── <span class="file">REVIEW.md</span>              <span class="desc"># Code review</span>
+    └── <span class="dir">decisions/</span>             <span class="desc"># ADRs (any phase)</span>
+        └── <span class="file">ADR-001.md</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- Quick Start -->
+    <section id="quick-start">
+        <div class="container">
+            <h2 class="fade-in"><span data-lang="en">Quick Start</span><span data-lang="zh">快速開始</span>
+                <span data-lang="ja">クイックスタート</span>
+                <span data-lang="de">Schnellstart</span></h2>
+            <p class="section-subtitle fade-in"><span data-lang="en">Get up and running in 30 seconds.</span><span data-lang="zh">30 秒內開始使用。</span>
+                <span data-lang="ja">30秒でセットアップ完了。</span>
+                <span data-lang="de">In 30 Sekunden startklar.</span></p>
+            
+            <div class="fade-in">
+                <div class="code-block">
+                    <span class="comment"><span data-lang="en"># 1. Clone & Setup</span><span data-lang="zh"># 1. 複製 & 設定</span></span><br>
+                    <span class="cmd">$ git clone https://github.com/openclawyhwang-hub/tGD.git && cd tGD</span><br>
+                    <span class="cmd">$ tgd</span><br>
+                    <span class="output">🚀 tGD Setup Complete!</span><br>
+                    <br>
+                    <span class="comment"><span data-lang="en"># 2. Start Your Agent</span><span data-lang="zh"># 2. 啟動你的 Agent</span></span><br>
+                    <span class="cmd">$ claude</span>  <span class="comment"># Claude Code</span><br>
+                    <span class="cmd">$ codex</span>   <span class="comment"># Codex CLI</span><br>
+                    <span class="cmd">$ opencode</span> <span class="comment"># OpenCode</span><br>
+                    <span class="cmd">$ gemini</span>   <span class="comment"># Gemini CLI</span><br>
+                    <span class="cmd">$ pi</span>       <span class="comment"># Pi Coding Agent</span><br>
+                    <br>
+                    <span class="comment"><span data-lang="en"># 3. Initialize Your Project</span><span data-lang="zh"># 3. 初始化你的專案</span></span><br>
+                    <span class="cmd">> /tgd-map</span><br>
+                    <span class="output">✅ CONTEXT.md created with project overview</span><br>
+                    <br>
+                    <span class="comment"><span data-lang="en"># 4. Build Your First Feature</span><span data-lang="zh"># 4. 建立你的第一個功能</span></span><br>
+                    <span class="cmd">> /tgd-define I want to add user authentication</span><br>
+                    <span class="output">✅ PRD.md + SPEC.md created</span><br>
+                    <span class="output">→ Ready for /tgd-plan</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- FAQ -->
+    <section id="faq">
+        <div class="container">
+            <h2 class="fade-in"><span data-lang="en">FAQ</span><span data-lang="zh">常見問題</span>
+                <span data-lang="ja">よくある質問</span>
+                <span data-lang="de">FAQ</span></h2>
+            <p class="section-subtitle fade-in"><span data-lang="en">Common questions about tGD.</span><span data-lang="zh">關於 tGD 的常見問題。</span>
+                <span data-lang="ja">tGDに関するよくある質問。</span>
+                <span data-lang="de">Häufig gestellte Fragen zu tGD.</span></p>
+            
+            <div class="fade-in" style="max-width: 800px;">
+                <div class="faq-item">
+                    <div class="faq-question"><span data-lang="en">Do I need to install anything besides the agent?</span><span data-lang="zh">除了 agent 之外還需要裝什麼嗎？</span><span data-lang="ja">agent 以外に何かインストールする必要ある？</span><span data-lang="de">Muss ich noch etwas installieren außer dem Agent?</span></div>
+                    <div class="faq-answer"><span data-lang="en">Just run <code>tgd</code>. It auto-detects your CLI and configures everything. agent-browser dependencies installed automatically.</span><span data-lang="zh">跑 <code>tgd</code> 就搞定。自動偵測你的 CLI 並完成所有設定。agent-browser 的依賴也會自動安裝。</span><span data-lang="ja"><code>tgd</code> だけで OK。CLI を自動検出して全部設定してくれる。agent-browser の依存関係も自動インストール。</span><span data-lang="de">Einfach <code>tgd</code> ausführen. Erkennt deine CLI automatisch und konfiguriert alles. agent-browser-Abhängigkeiten werden automatisch installiert.</span></div>
+                </div>
+                <div class="faq-item">
+                    <div class="faq-question"><span data-lang="en">What if my agent doesn't support slash commands?</span><span data-lang="zh">如果我的 agent 不支援 slash command 呢？</span><span data-lang="ja">agent がスラッシュコマンドに対応してない場合は？</span><span data-lang="de">Was wenn mein Agent keine Slash-Commands unterstützt?</span></div>
+                    <div class="faq-answer"><span data-lang="en">Say "Plan this feature" in natural language — tGD maps intent to skills automatically.</span><span data-lang="zh">用自然語言說「規劃這個功能」就好——tGD 會自動把意圖對應到 skill。</span><span data-lang="ja">「この機能を計画して」と自然言葉で言えば OK——tGD が自動的にスキルにマッピング。</span><span data-lang="de">Sag einfach "Plane dieses Feature" in natürlicher Sprache — tGD mappt Intent automatisch zu Skills.</span></div>
+                </div>
+                <div class="faq-item">
+                    <div class="faq-question"><span data-lang="en">Can I skip stages?</span><span data-lang="zh">可以跳過階段嗎？</span><span data-lang="ja">ステップ飛ばせる？</span><span data-lang="de">Kann ich Stufen überspringen?</span></div>
+                    <div class="faq-answer"><span data-lang="en">Each stage has pre-flight checks. If you skip, the next stage will block you.</span><span data-lang="zh">每個階段都有預檢。跳過的話，下一個階段會擋住你。</span><span data-lang="ja">各ステージにプリフライトチェックがある。飛ばすと次のステージでブロックされる。</span><span data-lang="de">Jede Stufe hat Pre-Flight-Checks. Wenn du überspringst, blockiert dich die nächste Stufe.</span></div>
+                </div>
+                <div class="faq-item">
+                    <div class="faq-question"><span data-lang="en">Does this work with existing projects?</span><span data-lang="zh">既有的專案也能用嗎？</span><span data-lang="ja">既存プロジェクトでも使える？</span><span data-lang="de">Funktioniert das mit bestehenden Projekten?</span></div>
+                    <div class="faq-answer"><span data-lang="en">Yes! <code>/tgd-map</code> scans your existing codebase first.</span><span data-lang="zh">當然！<code>/tgd-map</code> 會先掃描你現有的 codebase。</span><span data-lang="ja">もちろん！<code>/tgd-map</code> がまず既存のコードベースをスキャンしてくれる。</span><span data-lang="de">Ja! <code>/tgd-map</code> scannt zuerst deinen bestehenden Codebase.</span></div>
+                </div>
+                <div class="faq-item">
+                    <div class="faq-question"><span data-lang="en">How is this different from just using Cursor/Copilot?</span><span data-lang="zh">跟只用 Cursor/Copilot 有什麼不同？</span><span data-lang="ja">Cursor/Copilot だけ使うのと何が違うの？</span><span data-lang="de">Wie unterscheidet sich das von Cursor/Copilot?</span></div>
+                    <div class="faq-answer"><span data-lang="en">Those tools write code. tGD enforces a workflow — specs, plans, tests, reviews — before code ships.</span><span data-lang="zh">那些工具負責寫 code。tGD 強制執行工作流——spec、規劃、測試、review，全部通過才能出貨。</span><span data-lang="ja">あちらはコードを書くツール。tGD はワークフローを強制する——Spec・計画・テスト・レビューをコード出荷前に通す。</span><span data-lang="de">Diese Tools schreiben Code. tGD erzwingt einen Workflow — Specs, Pläne, Tests, Reviews — bevor Code shipped wird.</span></div>
+                </div>
+                <div class="faq-item">
+                    <div class="faq-question"><span data-lang="en">Can I customize the pipeline?</span><span data-lang="zh">可以自訂 pipeline 嗎？</span><span data-lang="ja">pipeline をカスタマイズできる？</span><span data-lang="de">Kann ich die Pipeline anpassen?</span></div>
+                    <div class="faq-answer"><span data-lang="en">Yes! Edit the skill files in <code>skills/</code> to match your team's workflow.</span><span data-lang="zh">當然！編輯 <code>skills/</code> 裡的 skill 檔案，配合你團隊的工作流。</span><span data-lang="ja">もちろん！<code>skills/</code> のスキルファイルをチームのワークフローに合わせて編集しよう。</span><span data-lang="de">Ja! Bearbeite die Skill-Dateien in <code>skills/</code> um sie an deinen Workflow anzupassen.</span></div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question"><span data-lang="en">Will this slow down my agent?</span><span data-lang="zh">會不會讓 agent 變慢？</span><span data-lang="ja">agent が遅くなる？</span><span data-lang="de">Wird mein Agent dadurch langsamer?</span></div>
+                    <div class="faq-answer"><span data-lang="en">No. Skills load on-demand — only the relevant skill enters context. ~5% overhead per skill. Most of the time, your agent works at full speed.</span><span data-lang="zh">不會。skill 按需載入——只有相關 skill 進入 context。每個 skill 約 5% 開銷。大部分時間 agent 全速運作。</span><span data-lang="ja">ならない。スキルはオンデマンドでロード——関連スキルだけがコンテキストに入る。スキルあたり約5%のオーバーヘッド。基本的にフルスピードで動く。</span><span data-lang="de">Nein. Skills werden on-demand geladen — nur der relevante Skill kommt in den Kontext. ~5% Overhead pro Skill. Die meiste Zeit arbeitet dein Agent in voller Geschwindigkeit.</span></div>
+                </div>
+                <div class="faq-item">
+                    <div class="faq-question"><span data-lang="en">Does it work offline?</span><span data-lang="zh">離線也能用嗎？</span><span data-lang="ja">オフラインでも使える？</span><span data-lang="de">Funktioniert es offline?</span></div>
+                    <div class="faq-answer"><span data-lang="en">Core skills work without internet. E2E testing with agent-browser needs a browser, but spec writing, planning, code review, and TDD are all offline-capable.</span><span data-lang="zh">核心 skill 不需要網路就能運作。agent-browser 的 E2E 測試需要瀏覽器，但 Spec 撰寫、規劃、code review、TDD 全部支援離線。</span><span data-lang="ja">コアスキルはネットなしで動く。agent-browser の E2E テストにはブラウザが必要だけど、Spec 書き・計画・コードレビュー・TDD は全部オフライン対応。</span><span data-lang="de">Kern-Skills funktionieren ohne Internet. E2E-Testing mit agent-browser braucht einen Browser, aber Spec-Writing, Planning, Code-Review und TDD sind alle offline-fähig.</span></div>
+                </div>
+                <div class="faq-item">
+                    <div class="faq-question"><span data-lang="en">Can I use multiple CLIs?</span><span data-lang="zh">可以同時用多個 CLI 嗎？</span><span data-lang="ja">複数の CLI を使える？</span><span data-lang="de">Kann ich mehrere CLIs verwenden?</span></div>
+                    <div class="faq-answer"><span data-lang="en">Yes. The same 28 skills work across Claude Code, Codex, Gemini CLI, OpenCode, and Pi. Commands auto-detect your platform.</span><span data-lang="zh">可以。同樣 28 個 skill 在 Claude Code、Codex、Gemini CLI、OpenCode、Pi 上都能用。command 自動偵測你的平台。</span><span data-lang="ja">使える。同じ28スキルが Claude Code・Codex・Gemini CLI・OpenCode・Pi で全部動く。コマンドがプラットフォームを自動検出。</span><span data-lang="de">Ja. Dieselben 28 Skills funktionieren mit Claude Code, Codex, Gemini CLI, OpenCode und Pi. Commands erkennen deine Plattform automatisch.</span></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <section id="whats-next">
+        <div class="container">
+            <h2 class="fade-in"><span data-lang="en">What’s Next</span><span data-lang="zh">下一步</span>
+                <span data-lang="ja">次のステップ</span>
+                <span data-lang="de">Nächste Schritte</span></h2>
+            <p class="section-subtitle fade-in"><span data-lang="en">After your first feature is shipped, keep going.</span><span data-lang="zh">第一個功能出貨之後，繼續前進。</span>
+                <span data-lang="ja">最初の機能を出荷したら、さらに進もう。</span>
+                <span data-lang="de">Nach dem ersten Feature ist vor dem nächsten.</span></p>
+
+            <div class="next-steps fade-in">
+                <div class="next-step">
+                    <div class="step-num">1</div>
+                    <h4><span data-lang="en">Add to CI</span><span data-lang="zh">整合 CI</span><span data-lang="ja">CI に追加</span><span data-lang="de">CI integrieren</span></h4>
+                    <p><span data-lang="en">Run <code>/tgd-verify</code> in your CI pipeline. Catch regressions automatically.</span><span data-lang="zh">在 CI pipeline 裡跑 <code>/tgd-verify</code>，自動抓回歸問題。</span><span data-lang="ja">CI pipeline で <code>/tgd-verify</code> を実行。リグレッションを自動検出。</span><span data-lang="de"><code>/tgd-verify</code> in deiner CI-Pipeline laufen lassen. Regressionen automatisch abfangen.</span></p>
+                </div>
+                <div class="next-step">
+                    <div class="step-num">2</div>
+                    <h4><span data-lang="en">Custom Skills</span><span data-lang="zh">自訂 Skill</span><span data-lang="ja">カスタムスキル</span><span data-lang="de">Custom Skills</span></h4>
+                    <p><span data-lang="en">Add team-specific skills. Coding standards, deployment targets, domain rules.</span><span data-lang="zh">加入團隊專屬的 skill。程式碼規範、部署目標、領域規則。</span><span data-lang="ja">チーム専用のスキルを追加。コーディング規約・デプロイ先・ドメインルール。</span><span data-lang="de">Team-spezifische Skills hinzufügen. Coding-Standards, Deployment-Targets, Domain-Regeln.</span></p>
+                </div>
+                <div class="next-step">
+                    <div class="step-num">3</div>
+                    <h4><span data-lang="en">Jira Integration</span><span data-lang="zh">Jira 串接</span><span data-lang="ja">Jira 連携</span><span data-lang="de">Jira-Integration</span></h4>
+                    <p><span data-lang="en">Enable <code>jira-auto-sync</code> for automatic ticket creation from plans.</span><span data-lang="zh">啟用 <code>jira-auto-sync</code>，從規劃自動建立 Jira ticket。</span><span data-lang="ja"><code>jira-auto-sync</code> を有効にして、計画から自動でチケット作成。</span><span data-lang="de"><code>jira-auto-sync</code> aktivieren für automatische Ticket-Erstellung aus Plänen.</span></p>
+                </div>
+                <div class="next-step">
+                    <div class="step-num">4</div>
+                    <h4><span data-lang="en">Multi-Agent</span><span data-lang="zh">多 Agent</span><span data-lang="ja">マルチエージェント</span><span data-lang="de">Multi-Agent</span></h4>
+                    <p><span data-lang="en">Use Ship's parallel personas for every PR, not just releases.</span><span data-lang="zh">不只 release，每個 PR 都用 Ship 的並行 persona 審查。</span><span data-lang="ja">リリースだけでなく、すべての PR で Ship の並列ペルソナを使う。</span><span data-lang="de">Ships parallele Personas für jeden PR nutzen, nicht nur für Releases.</span></p>
+                </div>
+                <div class="next-step">
+                    <div class="step-num">5</div>
+                    <h4><span data-lang="en">Share &amp; Contribute</span><span data-lang="zh">分享 &amp; 貢獻</span><span data-lang="ja">共有 &amp; コントリビュート</span><span data-lang="de">Teilen &amp; Mitmachen</span></h4>
+                    <p><span data-lang="en">Star the repo. Open issues. Submit PRs. Build the community.</span><span data-lang="zh">幫 repo 按星星。開 issue。送 PR。一起打造社群。</span><span data-lang="ja">リポジトリにスター。Issue を立てる。PR を送る。コミュニティを一緒に作ろう。</span><span data-lang="de">Repo sternen. Issues eröffnen. PRs einreichen. Community mitaufbauen.</span></p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <div class="footer-links">
+                <a href="https://github.com/openclawyhwang-hub/tGD" target="_blank">GitHub</a>
+                <a href="#quick-start">Quick Start</a>
+                <a href="#commands">Commands</a>
+                <a href="#faq">FAQ</a>
+            </div>
+            <p>Apache 2.0 License • Built with ❤️ by the tGD community</p>
+        </div>
+    </footer>
+
+</main>
+    <script>
+        // FAQ Toggle (accessible)
+        document.querySelectorAll('.faq-question').forEach(question => {
+            question.setAttribute('role', 'button');
+            question.setAttribute('tabindex', '0');
+            question.setAttribute('aria-expanded', 'false');
+            question.addEventListener('click', () => {
+                const item = question.parentElement;
+                const isActive = item.classList.toggle('active');
+                question.setAttribute('aria-expanded', isActive);
+            });
+            question.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    question.click();
+                }
+            });
+        });
+
+        // Fade in on scroll
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                }
+            });
+        }, { threshold: 0.1 });
+
+        document.querySelectorAll('.fade-in').forEach(el => {
+            observer.observe(el);
+        });
+
+        // Pipeline animation on scroll
+        const pipelineObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('animate');
+                    pipelineObserver.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.3 });
+        document.querySelectorAll('.pipeline-track').forEach(el => {
+            pipelineObserver.observe(el);
+        });
+
+        // Stagger grid animation
+        const staggerObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                    staggerObserver.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.1 });
+        document.querySelectorAll('.fade-stagger').forEach(el => {
+            staggerObserver.observe(el);
+        });
+
+        
+        
+        // Language switcher
+        function setLang(lang) {
+            document.body.classList.remove('lang-zh', 'lang-ja', 'lang-de');
+            if (lang !== 'en') document.body.classList.add('lang-' + lang);
+            localStorage.setItem('tgd-lang', lang);
+            document.querySelector('.lang-select').value = lang;
+        }
+        // Restore preference
+        const savedLang = localStorage.getItem('tgd-lang');
+        if (savedLang && savedLang !== 'en') {
+            document.body.classList.add('lang-' + savedLang);
+        }
+        document.addEventListener('DOMContentLoaded', () => {
+            const sel = document.querySelector('.lang-select');
+            if (sel) sel.value = localStorage.getItem('tgd-lang') || 'en';
+        });
+
+        // Theme toggle
+        function toggleTheme() {
+            document.body.classList.toggle('light');
+            const isLight = document.body.classList.contains('light');
+            localStorage.setItem('tgd-theme', isLight ? 'light' : 'dark');
+        }
+        // Restore theme (default: light)
+        (function() {
+            const savedTheme = localStorage.getItem('tgd-theme');
+            if (savedTheme === 'dark') {
+                document.body.classList.remove('light');
+            }
+        })();
+
+        // Sticky navbar
+        let lastScroll = 0;
+        const navbar = document.getElementById('navbar');
+        window.addEventListener('scroll', () => {
+            const currentScroll = window.pageYOffset;
+            if (currentScroll > 100) {
+                navbar.classList.add('visible');
+            } else {
+                navbar.classList.remove('visible');
+            }
+            lastScroll = currentScroll;
+        });
+
+        // Smooth scroll
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                document.querySelector(this.getAttribute('href')).scrollIntoView({
+                    behavior: 'smooth'
+                });
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "name": "tgd-session-start",
+            "type": "command",
+            "command": "bash hooks/gemini/session-start.sh"
+          }
+        ]
+      }
+    ]
+  }
+}

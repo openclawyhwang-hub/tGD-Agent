@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${TGD_DIR}/hooks/codex/session-start.sh\"",
+            "statusMessage": "Loading tGD meta-skill"
+          }
+        ]
+      }
+    ]
+  }
+}
